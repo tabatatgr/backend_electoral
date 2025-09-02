@@ -265,9 +265,12 @@ def procesar_diputados_parquet(path_parquet=None, partidos_base=None, anio=2024,
         print(f"[DEBUG] sistema: {sistema_tipo}, m (RP): {m}, S (S): {S}, max_seats: {max_seats}")
 
         # Crear parámetros para assign_diputados
+        # Para Plan A (mr_seats=0), no usar los ssd calculados
+        effective_mr_seats = 0 if mr_seats == 0 else (sum(ssd.values()) if ssd else (mr_seats if mr_seats is not None else 300))
+        
         params = DipParams(
             S=S,
-            mr_seats=sum(ssd.values()) if ssd else (mr_seats or 300),
+            mr_seats=effective_mr_seats,
             threshold=umbral,
             quota_method=quota_method,
             divisor_method=divisor_method,

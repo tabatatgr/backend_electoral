@@ -179,9 +179,15 @@ def _load_siglado_sen(path_csv: str) -> pd.DataFrame:
     """Esperado: columnas ENTIDAD, COALICION, FORMULA, GRUPO_PARLAMENTARIO|PARTIDO_ORIGEN"""
     gp = pd.read_csv(path_csv, dtype=str, encoding="utf-8", keep_default_na=False)
     gp.columns = [c.strip().upper() for c in gp.columns]
+    
+    # Manejar caso donde viene ENTIDAD_ASCII en lugar de ENTIDAD
+    if 'ENTIDAD_ASCII' in gp.columns and 'ENTIDAD' not in gp.columns:
+        gp['ENTIDAD'] = gp['ENTIDAD_ASCII']
+    
     req = {"ENTIDAD","COALICION","FORMULA"}
     if not req.issubset(set(gp.columns)):
-        raise ValueError("Siglado SEN: se esperan columnas ENTIDAD, COALICION, FORMULA.")
+        available = list(gp.columns)
+        raise ValueError(f"Siglado SEN: se esperan columnas ENTIDAD, COALICION, FORMULA. Disponibles: {available}")
     dom_col = "GRUPO_PARLAMENTARIO" if "GRUPO_PARLAMENTARIO" in gp.columns else "PARTIDO_ORIGEN"
     gp["DOMINANTE"] = gp[dom_col].fillna("").map(_normalize_text)
     gp["ENTIDAD_KEY"] = gp["ENTIDAD"].map(_normalize_text)

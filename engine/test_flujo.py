@@ -1,6 +1,6 @@
 import pandas as pd
 from engine.procesar_diputados import procesar_diputados_parquet
-from engine.procesar_senadores import procesar_senadores_parquet
+from engine.procesar_senadores_fixed import procesar_senadores_parquet
 
 # Configuración de escenarios y parámetros para TODOS los años y cámaras
 escenarios = [
@@ -51,14 +51,24 @@ for esc in escenarios:
         )
     else:
         path_parquet = f"data/computos_senado_{anio}.parquet"
-        path_siglado = f"data/siglado-senado-{anio}.csv"
+        # Usar archivos específicos de siglado para cada año
+        if anio == 2018:
+            path_siglado = "data/siglado_senado_2018_corregido.csv"
+        else:
+            path_siglado = f"data/siglado-senado-{anio}.csv"
+        # Convertir parámetros de senado al formato esperado por la función
+        max_seats = esc.get("total_mr_seats", 64) + esc.get("total_rp_seats", 32)
+        mr_seats = esc.get("total_mr_seats", 64)  
+        rp_seats = esc.get("total_rp_seats", 32)
         res = procesar_senadores_parquet(
             path_parquet=path_parquet,
             partidos_base=None,
             anio=anio,
             path_siglado=path_siglado,
-            total_mr_seats=esc["total_mr_seats"],
-            total_rp_seats=esc["total_rp_seats"],
+            max_seats=max_seats,
+            sistema="mixto",
+            mr_seats=mr_seats,
+            rp_seats=rp_seats,
             umbral=esc["umbral"],
             quota_method=esc["quota_method"],
             divisor_method=esc["divisor_method"]

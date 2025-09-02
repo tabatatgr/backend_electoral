@@ -279,7 +279,60 @@ class DipParams:
     use_divisor_for_rp: bool = False               # True → usar divisor para RP
     max_pp: float = 0.08
     max_seats: int = 300
-    overrep_cap: Optional[float] = None            
+    overrep_cap: Optional[float] = None
+
+@dataclass
+class SenParams:
+    """Parámetros para asignación de senadores"""
+    S: int = 128                              # Total de escaños senado
+    threshold: float = 0.03                   # Umbral nacional
+    quota_method: str = "hare"                # Método de cuota
+    divisor_method: str = "dhondt"            # Método divisor 
+    use_divisor_for_rp: bool = True           # Usar divisor para RP
+
+def assign_senadores(
+    votos_partido_nacional: pd.Series,     # votos absolutos nacionales por partido
+    rp_seats: int,                        # escaños RP a asignar (típicamente 32)
+    params: SenParams
+) -> Dict[str, int]:
+    """
+    Asigna escaños de RP para senado usando Largest Remainder.
+    Implementa la lógica de asigna_senado_RP del script R.
+    """
+    parties = list(votos_partido_nacional.index)
+    x = votos_partido_nacional.fillna(0).to_numpy(dtype=float)
+    
+    # Verificar entrada válida
+    if len(x) == 0 or x.sum() <= 0 or rp_seats <= 0:
+        return {p: 0 for p in parties}
+    
+    # Calcular porcentajes válidos
+    total_votos = x.sum()
+    v_valida = x / total_votos
+    
+    # Aplicar umbral
+    mask = v_valida < params.threshold
+    v_nacional = v_valida.copy()
+    v_nacional[mask] = 0
+    
+    # Renormalizar después del umbral
+    if v_nacional.sum() > 0:
+        v_nacional = v_nacional / v_nacional.sum()
+    else:
+        return {p: 0 for p in parties}
+    
+    # Asignar usando Largest Remainder (equivalente a la lógica del R)
+    t = np.floor(v_nacional * rp_seats + 1e-12).astype(int)
+    u = rp_seats - t.sum()
+    
+    if u > 0:
+        rema = v_nacional * rp_seats - t
+        # Ordenar por residuo descendente, desempatar por índice
+        ord_indices = np.argsort([-r if r > 0 else -1e10 for r in rema])
+        for i in range(u):
+            t[ord_indices[i]] += 1
+    
+    return {parties[i]: int(t[i]) for i in range(len(parties))}            
 
 def assign_diputados(
     votos_partido_nacional: pd.Series,     # votos absolutos nacionales por partido (post-recomposición)

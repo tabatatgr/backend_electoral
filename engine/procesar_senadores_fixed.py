@@ -152,7 +152,26 @@ def procesar_senadores_parquet(path_parquet=None, partidos_base=None, anio=2024,
             print(f"[DEBUG] Usando recomposición con siglado: {path_siglado}")
             # Normaliza nombres de columna del siglado antes de pasar a recompose_coalitions
             siglado_df = pd.read_csv(path_siglado)
-            siglado_df.columns = [c.upper().replace('ASCII', '').replace('Á', 'A').replace('É', 'E').replace('Í', 'I').replace('Ó', 'O').replace('Ú', 'U') for c in siglado_df.columns]
+            
+            # Primero aplicar normalización general
+            siglado_df.columns = [c.upper().replace('Á', 'A').replace('É', 'E').replace('Í', 'I').replace('Ó', 'O').replace('Ú', 'U') for c in siglado_df.columns]
+            print(f"[DEBUG] Columnas después de normalización: {list(siglado_df.columns)}")
+            
+            # Después corregir problema específico de ENTIDAD_ASCII -> ENTIDAD
+            if 'ENTIDAD_ASCII' in siglado_df.columns and 'ENTIDAD' not in siglado_df.columns:
+                siglado_df = siglado_df.rename(columns={'ENTIDAD_ASCII': 'ENTIDAD'})
+                print(f"[DEBUG] Siglado: Renombrado ENTIDAD_ASCII -> ENTIDAD")
+            
+            print(f"[DEBUG] Columnas finales: {list(siglado_df.columns)}")
+            
+            # Verificar que el siglado tiene las columnas requeridas
+            required_cols = ['ENTIDAD', 'COALICION', 'FORMULA']
+            missing_cols = [col for col in required_cols if col not in siglado_df.columns]
+            if missing_cols:
+                print(f"[ERROR] procesar_senadores_parquet: Siglado SEN: se esperan columnas {', '.join(required_cols)}.")
+                print(f"[DEBUG] Columnas disponibles: {list(siglado_df.columns)}")
+                return None
+                
             # Guardar temporalmente el siglado normalizado para que recompose_coalitions lo lea
             _sig_path = path_siglado + '.tmp_normalized.csv'
             siglado_df.to_csv(_sig_path, index=False)

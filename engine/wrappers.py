@@ -7,7 +7,7 @@ import pandas as pd
 from .recomposicion import recompose_coalitions, parties_for
 # Usar archivos relativos del engine:
 from .procesar_diputados import procesar_diputados_parquet
-from .procesar_senadores import procesar_senadores_parquet
+from .procesar_senadores_v2 import procesar_senadores_v2
 from .core import (
     assign_diputados,
     largest_remainder, 
@@ -109,8 +109,8 @@ def siglado_path_for(anio: int, camara: str) -> Optional[str]:
         if anio == 2021: return "data/ine_cg466_2021_grupo_parlamentario_por_distrito.csv"
         if anio == 2024: return "data/ine_cges2024_grupo_parlamentario_por_distrito.csv"
     elif cam == "senado":
-        if anio == 2018: return "data/ine_cg2018_senado_siglado_long.csv"
-        if anio == 2024: return "data/ine_cges2024_senado_siglado_long.csv"
+        if anio == 2018: return "data/siglado_senado_2018_corregido.csv"
+        if anio == 2024: return "data/siglado-senado-2024.csv"
     return None
 
 # -------------------- wrapper principal --------------------
@@ -208,13 +208,17 @@ def run_simulacion(
             mr_sig = result_dip.get('mr', {}) if result_dip else {}
         else:
             # Para senadores
-            result_sen = procesar_senadores_parquet(
-                path_parquet=None,
-                partidos_base=parties,
+            parquet_path = f"data/computos_senado_{anio}.parquet"
+            result_sen = procesar_senadores_v2(
+                path_parquet=parquet_path,
                 anio=anio,
                 path_siglado=sig_path,
-                total_mr_seats=m_mr,
-                total_rp_seats=m_rp
+                partidos_base=parties,
+                max_seats=S,
+                umbral=thr if thr else 0.03,
+                sistema=sistema,
+                mr_seats=m_mr,
+                rp_seats=m_rp
             )
             mr_sig = result_sen.get('mr', {}) if result_sen else {}
         
@@ -258,14 +262,17 @@ def run_simulacion(
         result = assign_diputados(votos_series, ssd_party, params)
         
     else:  # senadores - usar tu función de senadores
-        result_sen = procesar_senadores_parquet(
-            path_parquet=None,  # Los datos ya están en rec
-            partidos_base=parties,
+        parquet_path = f"data/computos_senado_{anio}.parquet"
+        result_sen = procesar_senadores_v2(
+            path_parquet=parquet_path,
             anio=anio,
             path_siglado=sig_path,
-            total_mr_seats=m_mr,
-            total_rp_seats=m_rp,
-            umbral=thr
+            partidos_base=parties,
+            max_seats=S,
+            umbral=thr if thr else 0.03,
+            sistema=sistema,
+            mr_seats=m_mr,
+            rp_seats=m_rp
         )
         result = result_sen if result_sen else {"mr": {}, "rp": {}, "tot": {}}
 
